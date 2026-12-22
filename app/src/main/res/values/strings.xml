@@ -5,4 +5,6 @@
     <string name="err_email">Enter a valid email address</string>
     <string name="err_password">Password must be at least 6 characters</string>
     <string name="err_match">Passwords do not match</string>
+    <!-- TODO: Remove or change this placeholder text -->
+    <string name="hello_blank_fragment">Hello blank fragment</string>
 </resources>
