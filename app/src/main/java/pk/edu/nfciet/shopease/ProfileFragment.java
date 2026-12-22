@@ -21,6 +21,16 @@ import com.google.firebase.firestore.SetOptions;
 import java.util.HashMap;
 import java.util.Map;
 
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+
+import androidx.appcompat.app.AppCompatDelegate;
+
+import com.google.android.material.materialswitch.MaterialSwitch;
+
 public class ProfileFragment extends Fragment {
 
     private EditText etName, etPhone, etCity, etAddress;
@@ -94,6 +104,86 @@ public class ProfileFragment extends Fragment {
         });
 
         btnSave.setOnClickListener(v -> saveProfile());
+        // Dark mode settings
+        SharedPreferences prefs = requireContext()
+                .getSharedPreferences("settings", Context.MODE_PRIVATE);
+
+        MaterialSwitch swDark = view.findViewById(R.id.swDark);
+
+        swDark.setChecked(prefs.getBoolean("dark_mode", false));
+
+        swDark.setOnCheckedChangeListener((button, isOn) -> {
+
+            prefs.edit()
+                    .putBoolean("dark_mode", isOn)
+                    .apply();
+
+            if (isOn) {
+
+                AppCompatDelegate.setDefaultNightMode(
+                        AppCompatDelegate.MODE_NIGHT_YES);
+
+            } else {
+
+                AppCompatDelegate.setDefaultNightMode(
+                        AppCompatDelegate.MODE_NIGHT_NO);
+            }
+        });
+
+// Share app
+        view.findViewById(R.id.btnShare)
+                .setOnClickListener(v -> {
+
+                    Intent share = new Intent(Intent.ACTION_SEND);
+
+                    share.setType("text/plain");
+
+                    share.putExtra(Intent.EXTRA_TEXT,
+                            "I shop on ShopEase. Try it!");
+
+                    startActivity(
+                            Intent.createChooser(share, "Share via"));
+                });
+
+// Contact support
+        view.findViewById(R.id.btnSupport)
+                .setOnClickListener(v -> {
+
+                    Intent mail = new Intent(
+                            Intent.ACTION_SENDTO,
+                            Uri.parse("mailto:support@shopease.pk"));
+
+                    mail.putExtra(Intent.EXTRA_SUBJECT,
+                            "ShopEase help");
+
+                    try {
+
+                        startActivity(mail);
+
+                    } catch (ActivityNotFoundException e) {
+
+                        Toast.makeText(requireContext(),
+                                "No email app found",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+
+// Log out
+        view.findViewById(R.id.btnLogout)
+                .setOnClickListener(v -> {
+
+                    FirebaseAuth.getInstance().signOut();
+
+                    Intent intent = new Intent(
+                            requireContext(),
+                            LoginActivity.class);
+
+                    intent.setFlags(
+                            Intent.FLAG_ACTIVITY_NEW_TASK |
+                                    Intent.FLAG_ACTIVITY_CLEAR_TASK);
+
+                    startActivity(intent);
+                });
     }
 
     private void saveProfile() {
