@@ -178,6 +178,10 @@ public class CheckoutActivity extends AppCompatActivity {
 
         batch.commit()
                 .addOnSuccessListener(v -> {
+                    OrderNotifier.show(
+                            getApplicationContext(),
+                            orderRef.getId());
+
                     Toast.makeText(this,
                             "Order placed! ID: " + orderRef.getId(),
                             Toast.LENGTH_LONG).show();

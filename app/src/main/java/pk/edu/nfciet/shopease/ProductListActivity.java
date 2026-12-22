@@ -8,11 +8,25 @@ import android.view.MenuItem;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
+import android.Manifest;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
 
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
 
 public class ProductListActivity extends AppCompatActivity {
+    private final ActivityResultLauncher<String> askNotify =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                        // Ordering works even if permission is denied.
+                    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -43,6 +57,25 @@ public class ProductListActivity extends AppCompatActivity {
 
         if (savedInstanceState == null) {
             show(new HomeFragment());
+        }
+        OrderNotifier.createChannel(this);
+
+        SharedPreferences prefs =
+                getSharedPreferences("settings", MODE_PRIVATE);
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED &&
+                !prefs.getBoolean("notification_asked", false)) {
+
+            prefs.edit()
+                    .putBoolean("notification_asked", true)
+                    .apply();
+
+            askNotify.launch(
+                    Manifest.permission.POST_NOTIFICATIONS);
         }
     }
 
