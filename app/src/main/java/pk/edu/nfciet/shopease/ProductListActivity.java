@@ -4,104 +4,106 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
-import android.widget.ProgressBar;
-import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
+import androidx.fragment.app.Fragment;
+import android.Manifest;
+import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
+import android.os.Build;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.core.content.ContextCompat;
+
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.firestore.FirebaseFirestore;
-
-import java.util.List;
 
 public class ProductListActivity extends AppCompatActivity {
-
-    private ProductAdapter adapter;
-    private ProgressBar progress;
-    private TextView tvMessage;
+    private final ActivityResultLauncher<String> askNotify =
+            registerForActivityResult(
+                    new ActivityResultContracts.RequestPermission(),
+                    granted -> {
+                        // Ordering works even if permission is denied.
+                    });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_product_list);
 
         if (FirebaseAuth.getInstance().getCurrentUser() == null) {
             goToLogin();
             return;
         }
 
+        setContentView(R.layout.activity_product_list);
+
         setSupportActionBar(findViewById(R.id.toolbar));
 
-        progress = findViewById(R.id.progress);
-        tvMessage = findViewById(R.id.tvMessage);
+        BottomNavigationView nav = findViewById(R.id.bottomNav);
 
-        RecyclerView rv = findViewById(R.id.rvProducts);
-        rv.setLayoutManager(new GridLayoutManager(this, 2));
+        nav.setOnItemSelectedListener(item -> {
 
-        adapter = new ProductAdapter(p -> {
-            Intent i = new Intent(
-                    this, ProductDetailActivity.class);
-            i.putExtra("productId", p.id);
-            startActivity(i);
+            if (item.getItemId() == R.id.nav_profile) {
+                show(new ProfileFragment());
+            } else {
+                show(new HomeFragment());
+            }
+
+            return true;
         });
 
-        rv.setAdapter(adapter);
-        loadProducts();
+        if (savedInstanceState == null) {
+            show(new HomeFragment());
+        }
+        OrderNotifier.createChannel(this);
+
+        SharedPreferences prefs =
+                getSharedPreferences("settings", MODE_PRIVATE);
+
+        if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(
+                        this,
+                        Manifest.permission.POST_NOTIFICATIONS)
+                        != PackageManager.PERMISSION_GRANTED &&
+                !prefs.getBoolean("notification_asked", false)) {
+
+            prefs.edit()
+                    .putBoolean("notification_asked", true)
+                    .apply();
+
+            askNotify.launch(
+                    Manifest.permission.POST_NOTIFICATIONS);
+        }
     }
 
-    private void loadProducts() {
-        progress.setVisibility(View.VISIBLE);
-        tvMessage.setVisibility(View.GONE);
+    private void show(Fragment fragment) {
 
-        FirebaseFirestore.getInstance()
-                .collection("products")
-                .get()
-                .addOnSuccessListener(snap -> {
-                    progress.setVisibility(View.GONE);
-
-                    List<Product> list =
-                            snap.toObjects(Product.class);
-
-                    adapter.setItems(list);
-
-                    if (list.isEmpty()) {
-                        showMessage("No products yet.");
-                    }
-                })
-                .addOnFailureListener(e -> {
-                    progress.setVisibility(View.GONE);
-                    showMessage(
-                            "Could not load products. Tap to retry.");
-                    tvMessage.setOnClickListener(
-                            v -> loadProducts());
-                });
-    }
-
-    private void showMessage(String text) {
-        tvMessage.setText(text);
-        tvMessage.setVisibility(View.VISIBLE);
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.container, fragment)
+                .commit();
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+
         getMenuInflater().inflate(R.menu.menu_main, menu);
         return true;
     }
 
     @Override
-    public boolean onOptionsItemSelected(
-            @NonNull MenuItem item) {
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
 
         if (item.getItemId() == R.id.action_cart) {
-            startActivity(
-                    new Intent(this, CartActivity.class));
+
+            startActivity(new Intent(this, CartActivity.class));
             return true;
 
         } else if (item.getItemId() == R.id.action_logout) {
+
             FirebaseAuth.getInstance().signOut();
             goToLogin();
             return true;
@@ -111,9 +113,12 @@ public class ProductListActivity extends AppCompatActivity {
     }
 
     private void goToLogin() {
-        Intent i = new Intent(this, LoginActivity.class);
-        i.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
+
+        Intent intent = new Intent(this, LoginActivity.class);
+
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK |
                 Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(i);
+
+        startActivity(intent);
     }
 }
