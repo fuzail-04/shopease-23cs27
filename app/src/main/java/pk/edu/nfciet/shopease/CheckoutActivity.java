@@ -9,7 +9,21 @@ import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.RadioGroup;
+import android.view.View;
+import android.content.Intent;
 
+import android.content.Intent;
+import android.widget.Button;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.firebase.firestore.GeoPoint;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -31,6 +45,15 @@ public class CheckoutActivity extends AppCompatActivity {
     private Button btnPlace;
     private ProgressBar progress;
 
+    private PickupPoint chosen;
+    private RadioGroup rgDelivery;
+    private View addressBox, pickupBox;
+
+    private Double deliveryLatitude = null;
+    private Double deliveryLongitude = null;
+
+    private TextView tvSelectedLocation;
+
     private final FirebaseFirestore db =
             FirebaseFirestore.getInstance();
 
@@ -39,10 +62,68 @@ public class CheckoutActivity extends AppCompatActivity {
 
     private long subtotal, delivery;
 
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+
+
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_checkout);
+
+        Button btnSelectLocation =
+                findViewById(R.id.btnSelectLocation);
+
+        tvSelectedLocation =
+                findViewById(R.id.tvSelectedLocation);
+
+        if (savedInstanceState != null &&
+                savedInstanceState.containsKey("latitude")) {
+
+            deliveryLatitude =
+                    savedInstanceState.getDouble("latitude");
+
+            deliveryLongitude =
+                    savedInstanceState.getDouble("longitude");
+
+            tvSelectedLocation.setText(
+                    "Delivery location selected");
+        }
+
+        btnSelectLocation.setOnClickListener(v -> {
+
+            Intent intent = new Intent(
+                    CheckoutActivity.this,
+                    MapsActivity.class);
+
+            if (deliveryLatitude != null &&
+                    deliveryLongitude != null) {
+
+                intent.putExtra("latitude", deliveryLatitude);
+                intent.putExtra("longitude", deliveryLongitude);
+            }
+
+            mapLauncher.launch(intent);
+        });
+
+        rgDelivery = findViewById(R.id.rgDelivery);
+        addressBox = findViewById(R.id.addressBox);
+        pickupBox = findViewById(R.id.pickupBox);
+
+        rgDelivery.setOnCheckedChangeListener((group, id) -> {
+
+            boolean pickup = id == R.id.rbPickup;
+
+            addressBox.setVisibility(
+                    pickup ? View.GONE : View.VISIBLE);
+
+            pickupBox.setVisibility(
+                    pickup ? View.VISIBLE : View.GONE);
+        });
+
+        findViewById(R.id.btnChoosePickup)
+                .setOnClickListener(v ->
+                        startActivity(new Intent(
+                                this, PickupActivity.class)));
 
         setSupportActionBar(findViewById(R.id.toolbar));
         getSupportActionBar().setDisplayHomeAsUpEnabled(true);
@@ -98,7 +179,65 @@ public class CheckoutActivity extends AppCompatActivity {
         btnPlace.setOnClickListener(v -> placeOrder());
     }
 
+    @Override
+    protected void onSaveInstanceState(
+            @NonNull Bundle outState) {
+
+        super.onSaveInstanceState(outState);
+
+        if (deliveryLatitude != null &&
+                deliveryLongitude != null) {
+
+            outState.putDouble("latitude", deliveryLatitude);
+            outState.putDouble("longitude", deliveryLongitude);
+        }
+    }
+
+    private final ActivityResultLauncher<Intent> mapLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.StartActivityForResult(),
+                    result -> {
+
+                        if (result.getResultCode() == RESULT_OK
+                                && result.getData() != null) {
+
+                            Intent data = result.getData();
+
+                            if (!data.hasExtra("latitude")
+                                    || !data.hasExtra("longitude")) {
+                                return;
+                            }
+
+                            deliveryLatitude =
+                                    data.getDoubleExtra("latitude", 0);
+
+                            deliveryLongitude =
+                                    data.getDoubleExtra("longitude", 0);
+
+                            tvSelectedLocation.setText(
+                                    "Delivery location selected");
+                        }
+                    });
+
+
     private void placeOrder() {
+        if (rgDelivery.getCheckedRadioButtonId() == R.id.rbPickup) {
+
+            Toast.makeText(this,
+                    "Pickup checkout is not ready yet",
+                    Toast.LENGTH_SHORT).show();
+
+            return;
+        }
+        if (deliveryLatitude == null ||
+                deliveryLongitude == null) {
+
+            Toast.makeText(this,
+                    "Please select your delivery location",
+                    Toast.LENGTH_SHORT).show();
+
+            return;
+        }
         String name = etName.getText().toString().trim();
         String phone = etPhone.getText().toString().trim();
         String city = etCity.getText().toString().trim();
@@ -159,6 +298,9 @@ public class CheckoutActivity extends AppCompatActivity {
         order.put("address", addr);
         order.put("paymentMethod", "COD");
         order.put("status", "placed");
+        order.put("latitude", deliveryLatitude);
+
+        order.put("longitude", deliveryLongitude);
         order.put("createdAt",
                 FieldValue.serverTimestamp());
 
@@ -204,6 +346,7 @@ public class CheckoutActivity extends AppCompatActivity {
                             Toast.LENGTH_LONG).show();
                 });
     }
+
 
     @Override
     public boolean onSupportNavigateUp() {

@@ -5,6 +5,9 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.text.Editable;
+import android.text.TextWatcher;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -14,13 +17,19 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.firebase.firestore.FirebaseFirestore;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class HomeFragment extends Fragment {
 
     private ProductAdapter adapter;
     private ProgressBar progress;
     private TextView tvMessage;
+    private EditText etSearch;
+
+    private List<Product> allProducts = new ArrayList<>();
+    private boolean productsLoaded = false;
 
     public HomeFragment() {
         super(R.layout.fragment_home);
@@ -32,6 +41,7 @@ public class HomeFragment extends Fragment {
 
         super.onViewCreated(view, savedInstanceState);
 
+        etSearch = view.findViewById(R.id.etSearch);
         progress = view.findViewById(R.id.progress);
         tvMessage = view.findViewById(R.id.tvMessage);
 
@@ -47,18 +57,40 @@ public class HomeFragment extends Fragment {
                     ProductDetailActivity.class);
 
             intent.putExtra("productId", p.id);
-
             startActivity(intent);
         });
 
         rv.setAdapter(adapter);
 
+        // Search bar listener
+        etSearch.addTextChangedListener(new TextWatcher() {
+
+            @Override
+            public void beforeTextChanged(
+                    CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(
+                    CharSequence s, int start, int before, int count) {
+
+                filterProducts(s.toString());
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
         loadProducts();
     }
 
+    // Load products from Firebase
     private void loadProducts() {
 
         View currentView = getView();
+
+        productsLoaded = false;
 
         progress.setVisibility(View.VISIBLE);
         tvMessage.setVisibility(View.GONE);
@@ -68,7 +100,7 @@ public class HomeFragment extends Fragment {
                 .collection("products")
                 .get()
 
-                .addOnSuccessListener(snapshot -> {
+                .addOnSuccessListener(snap -> {
 
                     if (!isAdded() || getView() != currentView) {
                         return;
@@ -76,12 +108,12 @@ public class HomeFragment extends Fragment {
 
                     progress.setVisibility(View.GONE);
 
-                    List<Product> products =
-                            snapshot.toObjects(Product.class);
+                    allProducts = snap.toObjects(Product.class);
+                    productsLoaded = true;
 
-                    adapter.setItems(products);
+                    filterProducts(etSearch.getText().toString());
 
-                    if (products.isEmpty()) {
+                    if (allProducts.isEmpty()) {
                         showMessage("No products yet.");
                     }
                 })
@@ -102,6 +134,43 @@ public class HomeFragment extends Fragment {
                 });
     }
 
+    // Filter products using search bar
+    private void filterProducts(String query) {
+
+        if (!productsLoaded) {
+            return;
+        }
+
+        List<Product> filteredList = new ArrayList<>();
+
+        String search = query.trim().toLowerCase(Locale.ROOT);
+
+        for (Product product : allProducts) {
+
+            if (search.isEmpty() ||
+                    (product.title != null &&
+                            product.title.toLowerCase(Locale.ROOT)
+                                    .contains(search))) {
+
+                filteredList.add(product);
+            }
+        }
+
+        adapter.setItems(filteredList);
+
+        tvMessage.setOnClickListener(null);
+
+        if (filteredList.isEmpty()) {
+
+            showMessage("No products found");
+
+        } else {
+
+            tvMessage.setVisibility(View.GONE);
+        }
+    }
+
+    // Display message
     private void showMessage(String message) {
 
         tvMessage.setText(message);
