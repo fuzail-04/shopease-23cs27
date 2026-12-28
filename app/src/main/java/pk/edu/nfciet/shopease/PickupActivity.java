@@ -14,6 +14,12 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.pm.PackageManager;
 import android.location.Location;
+import java.util.Collections;
+import android.view.View;
+import android.content.Intent;
+import android.content.ActivityNotFoundException;
+import android.net.Uri;
+import com.google.android.gms.maps.model.LatLngBounds;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -198,22 +204,82 @@ public class PickupActivity extends AppCompatActivity {
 
     private void showNearest(Location me) {
 
+        if (points.isEmpty()) {
+            tvStatus.setText("No pickup points available");
+            return;
+        }
+
+        for (PickupPoint p : points) {
+
+            float[] result = new float[1];
+
+            Location.distanceBetween(
+                    me.getLatitude(),
+                    me.getLongitude(),
+                    p.lat,
+                    p.lng,
+                    result);
+
+            p.distance = result[0];
+        }
+
+        Collections.sort(points, (a, b) ->
+                Float.compare(a.distance, b.distance));
+
+        adapter.notifyDataSetChanged();
+
+        PickupPoint nearest = points.get(0);
+
         tvStatus.setText(String.format(
                 Locale.US,
-                "You are here (±%.0f m)",
-                me.getAccuracy()));
+                "Nearest: %s · %.1f km",
+                nearest.name,
+                nearest.distance / 1000f));
 
         if (map != null) {
 
-            map.animateCamera(
-                    CameraUpdateFactory.newLatLngZoom(
-                            new LatLng(
-                                    me.getLatitude(),
-                                    me.getLongitude()),
-                            14f));
+            LatLng user = new LatLng(
+                    me.getLatitude(),
+                    me.getLongitude());
+
+            LatLng store = new LatLng(
+                    nearest.lat, nearest.lng);
+
+            View mapView = findViewById(R.id.map);
+
+            mapView.post(() -> {
+
+                if (isFinishing() || isDestroyed()
+                        || mapView.getWidth() == 0
+                        || mapView.getHeight() == 0) {
+                    return;
+                }
+
+                if (nearest.distance < 5) {
+
+                    map.animateCamera(
+                            CameraUpdateFactory.newLatLngZoom(
+                                    store, 16f));
+
+                } else {
+
+                    LatLngBounds bounds =
+                            new LatLngBounds.Builder()
+                                    .include(user)
+                                    .include(store)
+                                    .build();
+
+                    int padding = Math.min(
+                            mapView.getWidth(),
+                            mapView.getHeight()) / 5;
+
+                    map.animateCamera(
+                            CameraUpdateFactory.newLatLngBounds(
+                                    bounds, padding));
+                }
+            });
         }
     }
-
     @Override
     protected void onDestroy() {
 
@@ -299,6 +365,10 @@ public class PickupActivity extends AppCompatActivity {
                             "PickupActivity",
                             "Failed to load pickup points", e);
                     showMarkers();
+
+                    if (lastLocation != null) {
+                        showNearest(lastLocation);
+                    }
                 });
     }
 
@@ -310,9 +380,24 @@ public class PickupActivity extends AppCompatActivity {
 
     private void openInMaps(PickupPoint p) {
 
-        Toast.makeText(this,
-                "Directions will be added in Step 4",
-                Toast.LENGTH_SHORT).show();
+        Uri uri = Uri.parse(
+                "geo:" + p.lat + "," + p.lng
+                        + "?q=" + p.lat + "," + p.lng
+                        + "(" + Uri.encode(p.name) + ")");
+
+        Intent intent = new Intent(
+                Intent.ACTION_VIEW, uri);
+
+        try {
+
+            startActivity(intent);
+
+        } catch (ActivityNotFoundException e) {
+
+            Toast.makeText(this,
+                    "No map application found",
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
 
