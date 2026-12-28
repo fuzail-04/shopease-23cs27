@@ -3,6 +3,13 @@ package pk.edu.nfciet.shopease;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.android.gms.maps.GoogleMap;
+import com.google.android.gms.maps.SupportMapFragment;
+import com.google.android.gms.maps.CameraUpdateFactory;
+import com.google.android.gms.maps.model.LatLng;
+import com.google.android.gms.maps.model.Marker;
+import com.google.android.gms.maps.model.MarkerOptions;
+import com.google.android.gms.maps.model.BitmapDescriptorFactory;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -20,6 +27,8 @@ public class PickupActivity extends AppCompatActivity {
 
     private PickupAdapter adapter;
     private TextView tvStatus;
+
+    private GoogleMap map;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -46,8 +55,55 @@ public class PickupActivity extends AppCompatActivity {
         rv.setAdapter(adapter);
 
         loadPoints();
+        SupportMapFragment fragment =
+                (SupportMapFragment)
+                        getSupportFragmentManager()
+                                .findFragmentById(R.id.map);
+
+        if (fragment != null) {
+
+            fragment.getMapAsync(m -> {
+
+                map = m;
+
+                map.getUiSettings()
+                        .setZoomControlsEnabled(true);
+
+                map.moveCamera(
+                        CameraUpdateFactory.newLatLngZoom(
+                                new LatLng(31.4187, 73.0791),
+                                12f));
+
+                showMarkers();
+            });
+        }
     }
 
+    private void showMarkers() {
+
+        if (map == null) {
+            return;
+        }
+
+        map.clear();
+
+        for (PickupPoint p : points) {
+
+            Marker marker = map.addMarker(
+                    new MarkerOptions()
+                            .position(new LatLng(p.lat, p.lng))
+                            .title(p.name)
+                            .snippet(p.address)
+                            .icon(BitmapDescriptorFactory
+                                    .defaultMarker(
+                                            BitmapDescriptorFactory.HUE_ORANGE
+                                    )));
+
+            if (marker != null) {
+                marker.setTag(p);
+            }
+        }
+    }
     private void loadPoints() {
 
         tvStatus.setText("Loading pickup points...");
@@ -82,6 +138,7 @@ public class PickupActivity extends AppCompatActivity {
                     android.util.Log.e(
                             "PickupActivity",
                             "Failed to load pickup points", e);
+                    showMarkers();
                 });
     }
 
