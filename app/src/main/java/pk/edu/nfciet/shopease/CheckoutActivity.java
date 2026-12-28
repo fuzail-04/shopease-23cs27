@@ -21,7 +21,9 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.google.firebase.firestore.GeoPoint;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.firebase.auth.FirebaseAuth;
@@ -43,6 +45,7 @@ public class CheckoutActivity extends AppCompatActivity {
     private Button btnPlace;
     private ProgressBar progress;
 
+    private PickupPoint chosen;
     private RadioGroup rgDelivery;
     private View addressBox, pickupBox;
 
@@ -58,6 +61,7 @@ public class CheckoutActivity extends AppCompatActivity {
     private List<DocumentSnapshot> cartDocs = new ArrayList<>();
 
     private long subtotal, delivery;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -215,6 +219,7 @@ public class CheckoutActivity extends AppCompatActivity {
                         }
                     });
 
+
     private void placeOrder() {
         if (rgDelivery.getCheckedRadioButtonId() == R.id.rbPickup) {
 
@@ -341,6 +346,7 @@ public class CheckoutActivity extends AppCompatActivity {
                             Toast.LENGTH_LONG).show();
                 });
     }
+
 
     @Override
     public boolean onSupportNavigateUp() {
